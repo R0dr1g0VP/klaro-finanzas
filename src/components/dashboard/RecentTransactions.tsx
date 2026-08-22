@@ -6,33 +6,31 @@ import { Transaction } from '@/types/finance';
 import { formatCurrency, formatRelativeDate } from '@/lib/utils';
 import {
   Search,
-  Filter,
   Trash2,
-  AlertTriangle,
-  CheckCircle2,
+  Edit3,
+  Layers,
   ArrowUpRight,
   ArrowDownRight,
-  ArrowRightLeft,
-  Calendar,
-  Layers,
+  AlertTriangle,
+  CheckCircle2,
 } from 'lucide-react';
 import { DynamicIcon } from '@/components/ui/DynamicIcon';
+import { EditTransactionModal } from '@/components/dashboard/EditTransactionModal';
 
 export const RecentTransactions: React.FC = () => {
   const { transactions, categories, accounts, deleteTransaction, baseCurrency } = useFinance();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'planned' | 'unplanned' | 'income' | 'expense'>('all');
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const filteredTransactions = transactions.filter((tx) => {
-    // Búsqueda por texto
     const matchesSearch =
       tx.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (tx.notes && tx.notes.toLowerCase().includes(searchTerm.toLowerCase()));
 
     if (!matchesSearch) return false;
 
-    // Filtros por botón
     if (filterType === 'planned') return tx.type === 'expense' && tx.isPlanned;
     if (filterType === 'unplanned') return tx.type === 'expense' && !tx.isPlanned;
     if (filterType === 'income') return tx.type === 'income';
@@ -51,7 +49,7 @@ export const RecentTransactions: React.FC = () => {
             Historial de Movimientos
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {filteredTransactions.length} transacciones registradas
+            {filteredTransactions.length} transacciones registradas • Haz clic para editar
           </p>
         </div>
 
@@ -111,7 +109,8 @@ export const RecentTransactions: React.FC = () => {
             return (
               <div
                 key={tx.id}
-                className="py-3.5 flex items-center justify-between gap-3 group hover:bg-slate-50/80 dark:hover:bg-slate-800/30 px-2 rounded-2xl transition"
+                className="py-3.5 flex items-center justify-between gap-3 group hover:bg-slate-50/90 dark:hover:bg-slate-800/40 px-2 rounded-2xl transition cursor-pointer"
+                onClick={() => setEditingTx(tx)}
               >
                 {/* Lado Izquierdo: Icono + Detalles */}
                 <div className="flex items-center gap-3 min-w-0">
@@ -163,9 +162,9 @@ export const RecentTransactions: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Lado Derecho: Monto + Acción Eliminar */}
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right">
+                {/* Lado Derecho: Monto + Botones de Acción */}
+                <div className="flex items-center gap-2 sm:gap-3 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <div className="text-right" onClick={() => setEditingTx(tx)}>
                     <div
                       className={`text-sm sm:text-base font-black ${
                         isIncome
@@ -185,15 +184,23 @@ export const RecentTransactions: React.FC = () => {
                   </div>
 
                   <button
+                    onClick={() => setEditingTx(tx)}
+                    title="Editar movimiento"
+                    className="p-1.5 rounded-xl text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
                     onClick={() => {
                       if (confirm(`¿Eliminar "${tx.description}"?`)) {
                         deleteTransaction(tx.id);
                       }
                     }}
                     title="Eliminar movimiento"
-                    className="opacity-0 group-hover:opacity-100 p-1.5 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                    className="p-1.5 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
@@ -202,6 +209,13 @@ export const RecentTransactions: React.FC = () => {
           })
         )}
       </div>
+
+      {/* Modal para Editar Transacción */}
+      <EditTransactionModal
+        isOpen={!!editingTx}
+        transaction={editingTx}
+        onClose={() => setEditingTx(null)}
+      />
 
     </div>
   );

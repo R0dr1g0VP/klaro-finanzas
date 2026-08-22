@@ -33,11 +33,16 @@ interface FinanceContextType {
   editTransaction: (id: string, tx: Partial<Transaction>) => void;
   deleteTransaction: (id: string) => void;
 
-  // Acciones de Cuentas
+  // Acciones de Cuentas (CRUD Completo)
   addAccount: (account: Omit<Account, 'id'>) => void;
+  editAccount: (id: string, account: Partial<Account>) => void;
+  deleteAccount: (id: string) => void;
   updateAccountBalance: (id: string, newBalance: number) => void;
 
-  // Acciones de Categorías
+  // Acciones de Categorías (CRUD Completo)
+  addCategory: (category: Omit<Category, 'id'>) => void;
+  editCategory: (id: string, category: Partial<Category>) => void;
+  deleteCategory: (id: string) => void;
   updateCategoryBudget: (categoryId: string, newBudget: number) => void;
 
   // Tasas de cambio
@@ -73,11 +78,11 @@ interface FinanceContextType {
 const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
 
 const STORAGE_KEYS = {
-  TRANSACTIONS: 'klaro_transactions_v1',
-  ACCOUNTS: 'klaro_accounts_v1',
-  CATEGORIES: 'klaro_categories_v1',
-  RATES: 'klaro_rates_v1',
-  BASE_CURRENCY: 'klaro_base_currency_v1',
+  TRANSACTIONS: 'klaro_transactions_v2',
+  ACCOUNTS: 'klaro_accounts_v2',
+  CATEGORIES: 'klaro_categories_v2',
+  RATES: 'klaro_rates_v2',
+  BASE_CURRENCY: 'klaro_base_currency_v2',
 };
 
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -87,8 +92,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [exchangeRates, setExchangeRates] = useState<ExchangeRates>(DEFAULT_EXCHANGE_RATES);
   const [baseCurrency, setBaseCurrency] = useState<CurrencyCode>('MXN');
-  
-  // Mes seleccionado por defecto (agosto 2026 o mes actual)
   const [selectedMonth, setSelectedMonth] = useState<string>('2026-08');
 
   // Cargar de LocalStorage
@@ -126,18 +129,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [transactions, accounts, categories, exchangeRates, baseCurrency, isLoaded]);
 
-  // Convertir monedas
   const convertCurrency = (amount: number, from: CurrencyCode, to: CurrencyCode): number => {
     if (from === to) return amount;
-    // Pasar primero a MXN base
     const rateFrom = exchangeRates[from] || 1;
     const amountInMXN = amount * rateFrom;
-    // Convertir de MXN al destino
     const rateTo = exchangeRates[to] || 1;
     return amountInMXN / rateTo;
   };
 
-  // Agregar transacción y actualizar saldo de cuenta
   const addTransaction = (txData: Omit<Transaction, 'id' | 'createdAt' | 'amountInBase'>) => {
     const rate = txData.exchangeRate || exchangeRates[txData.originalCurrency] || 1;
     const amountInBase = txData.amount * rate;
@@ -152,11 +151,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     setTransactions(prev => [newTx, ...prev]);
 
-    // Actualizar balance de la cuenta involucrada
     setAccounts(prevAccounts =>
       prevAccounts.map(acc => {
         if (acc.id === txData.accountId) {
-          // Si la cuenta es en USD pero el monto fue en USD, usamos txData.amount
           const diff = txData.originalCurrency === acc.currency
             ? txData.amount
             : convertCurrency(txData.amount, txData.originalCurrency, acc.currency);
@@ -167,7 +164,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             return { ...acc, balance: acc.balance - diff };
           }
         }
-        // Si fue una transferencia a otra cuenta
         if (txData.type === 'transfer' && txData.toAccountId && acc.id === txData.toAccountId) {
           const diff = txData.originalCurrency === acc.currency
             ? txData.amount
@@ -199,6 +195,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setTransactions(prev => prev.filter(t => t.id !== id));
   };
 
+  // Cuentas CRUD
   const addAccount = (accountData: Omit<Account, 'id'>) => {
     const newAcc: Account = {
       ...accountData,
@@ -207,8 +204,33 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setAccounts(prev => [...prev, newAcc]);
   };
 
+  const editAccount = (id: string, updated: Partial<Account>) => {
+    setAccounts(prev => prev.map(a => (a.id === id ? { ...a, ...updated } : a)));
+  };
+
+  const deleteAccount = (id: string) => {
+    setAccounts(prev => prev.filter(a => a.id !== id));
+  };
+
   const updateAccountBalance = (id: string, newBalance: number) => {
     setAccounts(prev => prev.map(a => (a.id === id ? { ...a, balance: newBalance } : a)));
+  };
+
+  // Categorías CRUD
+  const addCategory = (categoryData: Omit<Category, 'id'>) => {
+    const newCat: Category = {
+      ...categoryData,
+      id: `cat-${Date.now()}`,
+    };
+    setCategories(prev => [...prev, newCat]);
+  };
+
+  const editCategory = (id: string, updated: Partial<Category>) => {
+    setCategories(prev => prev.map(c => (c.id === id ? { ...c, ...updated } : c)));
+  };
+
+  const deleteCategory = (id: string) => {
+    setCategories(prev => prev.filter(c => c.id !== id));
   };
 
   const updateCategoryBudget = (categoryId: string, newBudget: number) => {
@@ -262,7 +284,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  // Calcular métricas agregadas del mes seleccionado
+  // Métricas mensuales
   const monthlyMetrics = useMemo(() => {
     const currentMonthTxs = transactions.filter(t => t.date.startsWith(selectedMonth));
 
@@ -291,7 +313,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     });
 
-    // Presupuestos calculados según regla 50/30/20 sobre el ingreso (o suma de presupuestos por categoría)
     let needsBudget = 0;
     let wantsBudget = 0;
     let savingsBudget = 0;
@@ -302,14 +323,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       else if (cat.bucket === 'savings') savingsBudget += cat.monthlyBudget;
     });
 
-    // Si hay ingresos reales, se puede contrastar con el 50%, 30%, 20% teórico
     const effectiveBase = totalIncome > 0 ? totalIncome : totalExpenses;
     const needsPercent = effectiveBase > 0 ? Math.round((needsSpent / effectiveBase) * 100) : 0;
     const wantsPercent = effectiveBase > 0 ? Math.round((wantsSpent / effectiveBase) * 100) : 0;
     const savingsPercent = effectiveBase > 0 ? Math.round((savingsSpent / effectiveBase) * 100) : 0;
     const unplannedPercent = totalExpenses > 0 ? Math.round((unplannedExpenses / totalExpenses) * 100) : 0;
 
-    // Calcular Patrimonio Neto Consolidado
     const totalNetWorth = accounts.reduce((acc, account) => {
       const balanceInMXN = account.currency === 'MXN'
         ? account.balance
@@ -352,7 +371,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         editTransaction,
         deleteTransaction,
         addAccount,
+        editAccount,
+        deleteAccount,
         updateAccountBalance,
+        addCategory,
+        editCategory,
+        deleteCategory,
         updateCategoryBudget,
         updateExchangeRate,
         convertCurrency,
