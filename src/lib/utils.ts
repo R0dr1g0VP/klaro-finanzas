@@ -6,6 +6,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
+  MXN: '$',
+  USD: 'US$',
+  EUR: '€',
+  CAD: 'CA$',
+  GBP: '£',
+};
+
 export function formatCurrency(
   amount: number,
   currency: CurrencyCode = 'MXN',
@@ -13,15 +21,25 @@ export function formatCurrency(
 ): string {
   const isNegative = amount < 0;
   const absAmount = Math.abs(amount);
+  const symbol = CURRENCY_SYMBOLS[currency] ?? '$';
 
-  const formatter = new Intl.NumberFormat('es-MX', {
-    style: 'currency',
-    currency: currency,
-    maximumFractionDigits: compact ? 0 : 2,
-    notation: compact && absAmount >= 10000 ? 'compact' : 'standard',
-  });
+  let formatted: string;
 
-  const formatted = formatter.format(absAmount);
+  if (compact && absAmount >= 1_000_000) {
+    // Millones consistentes en servidor y cliente
+    formatted = `${symbol}${(absAmount / 1_000_000).toFixed(1)} M`;
+  } else if (compact && absAmount >= 10_000) {
+    // Miles consistentes en servidor y cliente
+    formatted = `${symbol}${(absAmount / 1_000).toFixed(0)} k`;
+  } else {
+    // Formato estándar
+    const num = new Intl.NumberFormat('es-MX', {
+      minimumFractionDigits: compact ? 0 : 2,
+      maximumFractionDigits: compact ? 0 : 2,
+    }).format(absAmount);
+    formatted = `${symbol}${num}`;
+  }
+
   return isNegative ? `-${formatted}` : formatted;
 }
 
